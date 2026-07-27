@@ -1,10 +1,11 @@
 {
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
-    "lib": ["ES2022"],
+    "lib": ["ES2022", "DOM"],
     "types": ["@cloudflare/workers-types", "node"],
     "rootDir": ".",
     "noEmit": true
   },
-  "include": ["src", "flue.config.ts", "worker-configuration.d.ts"]
+  "include": ["src", "flue.config.ts", "worker-configuration.d.ts"],
+  "exclude": ["src/**/*.test.ts"]
 }

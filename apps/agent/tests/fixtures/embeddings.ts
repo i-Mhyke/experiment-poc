@@ -1,0 +1,1 @@
+export { createFixtureEmbeddingClient } from './model'

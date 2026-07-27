@@ -545,6 +545,83 @@ export async function getExperimentDetail(
   }
 }
 
+export type StoredExperimentEmbedding = {
+  id: ExperimentId
+  searchDocument: string | null
+  embedding: number[] | null
+  embeddingModel: string | null
+  embeddingVersion: string | null
+  status: ExperimentStatus
+}
+
+export async function listExperimentsForSource(
+  tx: AgencyTx,
+  agencyId: string,
+  sourceId: SourceId,
+): Promise<StoredExperimentEmbedding[]> {
+  const rows = await tx
+    .select({
+      id: experiments.id,
+      searchDocument: experiments.searchDocument,
+      embedding: experiments.embedding,
+      extractionModel: experiments.extractionModel,
+      status: experiments.status,
+    })
+    .from(experiments)
+    .where(and(eq(experiments.agencyId, agencyId), eq(experiments.sourceId, sourceId)))
+
+  return rows.map((row) => ({
+    id: row.id as ExperimentId,
+    searchDocument: row.searchDocument,
+    embedding: row.embedding ? [...row.embedding] : null,
+    embeddingModel: row.extractionModel,
+    embeddingVersion: row.extractionModel,
+    status: row.status,
+  }))
+}
+
+export async function updateExperimentEmbedding(
+  tx: AgencyTx,
+  agencyId: string,
+  experimentId: ExperimentId,
+  embedding: number[],
+  metadata: {
+    embeddingModel: string
+    embeddedAt: string
+  },
+): Promise<void> {
+  await tx
+    .update(experiments)
+    .set({
+      embedding,
+      extractionModel: metadata.embeddingModel,
+      updatedAt: nowIso(),
+    })
+    .where(and(eq(experiments.agencyId, agencyId), eq(experiments.id, experimentId)))
+}
+
+export async function updateExperimentReview(
+  tx: AgencyTx,
+  experimentId: ExperimentId,
+  params: {
+    status: ExperimentStatus
+    completenessScore: number
+    confidenceLabel: (typeof experiments.$inferSelect.confidenceLabel)
+    confidenceReasons: string[]
+  },
+): Promise<void> {
+  await tx
+    .update(experiments)
+    .set({
+      status: params.status,
+      completenessScore: params.completenessScore,
+      confidenceLabel: params.confidenceLabel,
+      confidenceReasons: params.confidenceReasons,
+      updatedAt: nowIso(),
+    })
+    .where(eq(experiments.id, experimentId))
+}
+
 export async function getExperimentsByIds(
   tx: AgencyTx,
   experimentIds: ExperimentId[],

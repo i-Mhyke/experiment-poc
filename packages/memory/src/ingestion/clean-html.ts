@@ -105,13 +105,13 @@ export function cleanHtml(html: string, url?: string): CleanedDocument {
   }
 }
 
-function removeUnwantedNodes(root: ParentNode): void {
+function removeUnwantedNodes(root: Element): void {
   root.querySelectorAll(REMOVED_SELECTOR).forEach((node) => {
     node.remove()
   })
 }
 
-function extractBlocks(root: ParentNode): ContentBlock[] {
+function extractBlocks(root: Element): ContentBlock[] {
   const blocks: ContentBlock[] = []
   const headingPath: string[] = []
   let ordinal = 0

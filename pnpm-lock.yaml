@@ -23,6 +23,12 @@ importers:
       '@experiment-memory/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
+      '@experiment-memory/database':
+        specifier: workspace:*
+        version: link:../../packages/database
+      '@experiment-memory/memory':
+        specifier: workspace:*
+        version: link:../../packages/memory
       '@flue/runtime':
         specifier: ^1.0.0-beta.9
         version: 1.0.0-beta.9(@cfworker/json-schema@4.1.1)(@standard-schema/spec@1.1.0)(@types/json-schema@7.0.15)(typebox@1.1.38)(typescript@5.9.3)(ws@8.21.1)(zod-to-json-schema@3.25.2(zod@4.4.3))(zod@4.4.3)

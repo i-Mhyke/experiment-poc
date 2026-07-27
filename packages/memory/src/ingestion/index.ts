@@ -26,7 +26,8 @@ export function prepareSourceForExtraction(
   }
 }
 
-export { cleanHtml, segmentPassages }
+export { cleanHtml, UnsupportedContentError } from './clean-html'
+export { segmentPassages } from './segment-passages'
 export type { CleanedDocument, ContentBlock, ContentBlockKind } from './clean-html'
 export type { PassageDraft } from './segment-passages'
 export { fetchPublicHtml, FetchUrlError } from './fetch-url'

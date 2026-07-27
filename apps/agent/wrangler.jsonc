@@ -11,6 +11,18 @@
     {
       "tag": "v1",
       "new_sqlite_classes": ["FlueRegistry"]
+    },
+    {
+      "tag": "v2",
+      "new_sqlite_classes": ["FlueIngestSourceWorkflow"]
+    },
+    {
+      "tag": "v3",
+      "new_sqlite_classes": ["FlueReembedSourceWorkflow"]
+    },
+    {
+      "tag": "v4",
+      "new_sqlite_classes": ["FlueAskMemoryWorkflow"]
     }
   ]
 }

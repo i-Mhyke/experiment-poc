@@ -160,6 +160,165 @@ export type PassageInput = {
   embeddedAt?: string | null
 }
 
+export type SourceProcessingRecord = {
+  id: SourceId
+  agencyId: AgencyId
+  kind: 'html_upload' | 'url'
+  title: string | null
+  originalUrl: string | null
+  rawHtml: string
+  cleanedText: string | null
+  status: SourceStatus
+  clientName: string
+}
+
+export async function getSourceForProcessing(
+  tx: AgencyTx,
+  sourceId: SourceId,
+): Promise<SourceProcessingRecord | null> {
+  const [row] = await tx
+    .select({
+      id: sources.id,
+      agencyId: sources.agencyId,
+      kind: sources.kind,
+      title: sources.title,
+      originalUrl: sources.originalUrl,
+      rawHtml: sources.rawHtml,
+      cleanedText: sources.cleanedText,
+      status: sources.status,
+      clientName: clients.displayName,
+    })
+    .from(sources)
+    .innerJoin(clients, and(eq(sources.agencyId, clients.agencyId), eq(sources.clientId, clients.id)))
+    .where(eq(sources.id, sourceId))
+
+  if (!row) {
+    return null
+  }
+
+  return {
+    id: row.id as SourceId,
+    agencyId: row.agencyId as AgencyId,
+    kind: row.kind,
+    title: row.title,
+    originalUrl: row.originalUrl,
+    rawHtml: row.rawHtml,
+    cleanedText: row.cleanedText,
+    status: row.status,
+    clientName: row.clientName,
+  }
+}
+
+export type StoredPassage = {
+  id: string
+  ordinal: number
+  headingPath: string | null
+  locationLabel: string | null
+  passageText: string
+  contentHash: string
+  embedding: number[] | null
+  embeddingModel: string | null
+  embeddingDimensions: number | null
+  embeddingVersion: string | null
+  embeddedAt: string | null
+}
+
+export async function listSourcePassages(
+  tx: AgencyTx,
+  agencyId: string,
+  sourceId: SourceId,
+): Promise<StoredPassage[]> {
+  const rows = await tx
+    .select({
+      id: sourcePassages.id,
+      ordinal: sourcePassages.ordinal,
+      headingPath: sourcePassages.headingPath,
+      locationLabel: sourcePassages.locationLabel,
+      passageText: sourcePassages.passageText,
+      contentHash: sourcePassages.contentHash,
+      embedding: sourcePassages.embedding,
+      embeddingModel: sourcePassages.embeddingModel,
+      embeddingDimensions: sourcePassages.embeddingDimensions,
+      embeddingVersion: sourcePassages.embeddingVersion,
+      embeddedAt: sourcePassages.embeddedAt,
+    })
+    .from(sourcePassages)
+    .where(and(eq(sourcePassages.agencyId, agencyId), eq(sourcePassages.sourceId, sourceId)))
+    .orderBy(sourcePassages.ordinal)
+
+  return rows.map((row) => ({
+    ...row,
+    embedding: row.embedding ? [...row.embedding] : null,
+  }))
+}
+
+export type UpdateSourceFetchedParams = {
+  rawHtml: string
+  originalUrl?: string | null
+  httpStatus?: number | null
+  contentType?: string | null
+  retrievedAt?: string | null
+  title?: string | null
+}
+
+export async function updateSourceFetchedContent(
+  tx: AgencyTx,
+  sourceId: SourceId,
+  params: UpdateSourceFetchedParams,
+): Promise<void> {
+  await tx
+    .update(sources)
+    .set({
+      rawHtml: params.rawHtml,
+      contentHash: hashContent(params.rawHtml),
+      ...(params.originalUrl !== undefined ? { originalUrl: params.originalUrl } : {}),
+      ...(params.httpStatus !== undefined ? { httpStatus: params.httpStatus } : {}),
+      ...(params.contentType !== undefined ? { contentType: params.contentType } : {}),
+      ...(params.retrievedAt !== undefined ? { retrievedAt: params.retrievedAt } : {}),
+      ...(params.title !== undefined ? { title: params.title } : {}),
+      updatedAt: nowIso(),
+    })
+    .where(eq(sources.id, sourceId))
+}
+
+export async function updateSourceCleanedText(
+  tx: AgencyTx,
+  sourceId: SourceId,
+  cleanedText: string,
+): Promise<void> {
+  await tx
+    .update(sources)
+    .set({
+      cleanedText,
+      updatedAt: nowIso(),
+    })
+    .where(eq(sources.id, sourceId))
+}
+
+export async function updatePassageEmbedding(
+  tx: AgencyTx,
+  agencyId: string,
+  passageId: string,
+  embedding: number[],
+  metadata: {
+    embeddingModel: string
+    embeddingDimensions: number
+    embeddingVersion: string
+    embeddedAt: string
+  },
+): Promise<void> {
+  await tx
+    .update(sourcePassages)
+    .set({
+      embedding,
+      embeddingModel: metadata.embeddingModel,
+      embeddingDimensions: metadata.embeddingDimensions,
+      embeddingVersion: metadata.embeddingVersion,
+      embeddedAt: metadata.embeddedAt,
+    })
+    .where(and(eq(sourcePassages.agencyId, agencyId), eq(sourcePassages.id, passageId)))
+}
+
 export async function replaceSourcePassages(
   tx: AgencyTx,
   agencyId: string,
