@@ -7,10 +7,22 @@
     "node": ">=22.19.0"
   },
   "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "dev:web": "pnpm --filter @experiment-memory/web dev -- --port 8787 --strictPort",
+    "dev:agent": "pnpm --filter @experiment-memory/agent exec wrangler dev --port 8788",
+    "db:migrate": "pnpm --filter @experiment-memory/database db:migrate",
     "typecheck": "pnpm -r --if-present typecheck",
-    "test": "pnpm -r --if-present test",
+    "test": "pnpm -r --if-present test && vitest run",
     "build": "pnpm -r --if-present build",
-    "check": "pnpm typecheck && pnpm test && pnpm build"
+    "check": "pnpm typecheck && pnpm test && pnpm build",
+    "format:check": "node -e \"console.log('format:check skipped (no formatter configured)')\"",
+    "lint": "node -e \"console.log('lint skipped (no linter configured)')\"",
+    "deploy:check": "node scripts/verify-config.mjs && pnpm --filter @experiment-memory/agent deploy:dry-run && pnpm --filter @experiment-memory/web deploy:dry-run",
+    "deploy": "node scripts/deploy.mjs",
+    "evaluate": "node scripts/evaluate.mjs",
+    "smoke:production": "node scripts/smoke-production.mjs",
+    "release:check": "node scripts/release-check.mjs",
+    "test:e2e": "pnpm --filter @experiment-memory/web test"
   },
   "devDependencies": {
     "typescript": "^5.9.3",

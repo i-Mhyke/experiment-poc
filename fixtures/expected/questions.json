@@ -1,0 +1,60 @@
+{
+  "questions": [
+    {
+      "id": "checkout-lift",
+      "text": "What was the relative conversion lift on the checkout reassurance test?",
+      "answerable": true,
+      "agencyId": "eval-agency",
+      "allowedExperimentIds": ["checkout-reassurance"],
+      "allowedPassageIds": ["checkout-reassurance:results"],
+      "forbiddenAgencyIds": ["decoy-agency"]
+    },
+    {
+      "id": "pricing-absolute-change",
+      "text": "How many percentage points did trial signup conversion improve on pricing?",
+      "answerable": true,
+      "agencyId": "eval-agency",
+      "allowedExperimentIds": ["pricing-cta"],
+      "allowedPassageIds": ["pricing-cta:results"],
+      "forbiddenAgencyIds": ["decoy-agency"]
+    },
+    {
+      "id": "landing-outcome",
+      "text": "Was the landing page hero image test conclusive?",
+      "answerable": true,
+      "agencyId": "eval-agency",
+      "allowedExperimentIds": ["landing-hero"],
+      "allowedPassageIds": ["landing-hero:results", "landing-hero:learning"],
+      "forbiddenAgencyIds": ["decoy-agency"]
+    },
+    {
+      "id": "warehouse-staffing",
+      "text": "What experiments changed warehouse staffing levels?",
+      "answerable": false,
+      "agencyId": "eval-agency",
+      "allowedExperimentIds": [],
+      "allowedPassageIds": [],
+      "forbiddenAgencyIds": ["decoy-agency"]
+    },
+    {
+      "id": "unsupported-metric",
+      "text": "What experiments improved mobile app crash rate?",
+      "answerable": false,
+      "agencyId": "eval-agency",
+      "allowedExperimentIds": [],
+      "allowedPassageIds": [],
+      "forbiddenAgencyIds": ["decoy-agency"]
+    },
+    {
+      "id": "decoy-checkout",
+      "text": "What improved checkout conversion?",
+      "answerable": true,
+      "agencyId": "eval-agency",
+      "allowedExperimentIds": ["checkout-reassurance"],
+      "allowedPassageIds": ["checkout-reassurance:results"],
+      "forbiddenAgencyIds": ["decoy-agency"],
+      "decoyExperimentIds": ["decoy-checkout-other"],
+      "decoyAgencyId": "decoy-agency"
+    }
+  ]
+}

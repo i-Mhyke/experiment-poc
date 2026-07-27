@@ -1,0 +1,134 @@
+{
+  "sources": [
+    {
+      "fixture": "checkout-test.html",
+      "experimentKey": "checkout-reassurance",
+      "facts": [
+        {
+          "field": "hypothesis",
+          "kind": "reported",
+          "normalizedValue": "Shorter reassurance copy will increase conversion rate.",
+          "required": true,
+          "supportingPassageFragments": ["Shorter reassurance copy will increase conversion rate"]
+        },
+        {
+          "field": "intervention",
+          "kind": "reported",
+          "normalizedValue": "Replaced three paragraphs with one concise reassurance line.",
+          "required": true,
+          "supportingPassageFragments": ["replaced three paragraphs with one concise reassurance line"]
+        },
+        {
+          "field": "relativeLift",
+          "kind": "derived",
+          "normalizedValue": "21.4%",
+          "required": true,
+          "supportingPassageFragments": ["21.4% relative lift"]
+        },
+        {
+          "field": "baselineConversionRate",
+          "kind": "reported",
+          "normalizedValue": "2.8%",
+          "required": true,
+          "supportingPassageFragments": ["Conversion rate increased from 2.8%"]
+        },
+        {
+          "field": "variantConversionRate",
+          "kind": "reported",
+          "normalizedValue": "3.4%",
+          "required": true,
+          "supportingPassageFragments": ["to 3.4%"]
+        },
+        {
+          "field": "learning",
+          "kind": "inferred",
+          "normalizedValue": "Concise reassurance reduced hesitation without changing basket size.",
+          "required": false,
+          "supportingPassageFragments": ["Concise reassurance reduced hesitation"]
+        }
+      ]
+    },
+    {
+      "fixture": "pricing-test.html",
+      "experimentKey": "pricing-cta",
+      "facts": [
+        {
+          "field": "hypothesis",
+          "kind": "reported",
+          "normalizedValue": "Action-oriented CTA copy will increase trial signups.",
+          "required": true,
+          "supportingPassageFragments": ["Action-oriented CTA copy will increase trial signups"]
+        },
+        {
+          "field": "intervention",
+          "kind": "reported",
+          "normalizedValue": "Changed CTA label from Start free trial to Start my trial.",
+          "required": true,
+          "supportingPassageFragments": ["changed the button label from \"Start free trial\" to \"Start my trial\""]
+        },
+        {
+          "field": "absoluteConversionChange",
+          "kind": "derived",
+          "normalizedValue": "0.9 percentage points",
+          "required": true,
+          "supportingPassageFragments": ["absolute increase of 0.9 percentage points"]
+        },
+        {
+          "field": "baselineConversionRate",
+          "kind": "reported",
+          "normalizedValue": "4.2%",
+          "required": true,
+          "supportingPassageFragments": ["moved from 4.2%"]
+        },
+        {
+          "field": "variantConversionRate",
+          "kind": "reported",
+          "normalizedValue": "5.1%",
+          "required": true,
+          "supportingPassageFragments": ["to 5.1%"]
+        }
+      ]
+    },
+    {
+      "fixture": "landing-page-test.html",
+      "experimentKey": "landing-hero",
+      "facts": [
+        {
+          "field": "hypothesis",
+          "kind": "reported",
+          "normalizedValue": "A product-in-use hero image will increase lead form submissions.",
+          "required": true,
+          "supportingPassageFragments": ["product-in-use hero image will increase lead form submissions"]
+        },
+        {
+          "field": "intervention",
+          "kind": "reported",
+          "normalizedValue": "Replaced lifestyle stock photo with product-in-use screenshot.",
+          "required": true,
+          "supportingPassageFragments": ["replaced a lifestyle stock photo with a product-in-use screenshot"]
+        },
+        {
+          "field": "outcome",
+          "kind": "reported",
+          "normalizedValue": "inconclusive",
+          "required": true,
+          "supportingPassageFragments": ["not statistically significant", "inconclusive"]
+        },
+        {
+          "field": "controlConversionRate",
+          "kind": "reported",
+          "normalizedValue": "3.1%",
+          "required": true,
+          "supportingPassageFragments": ["3.1% for control"]
+        },
+        {
+          "field": "variantConversionRate",
+          "kind": "reported",
+          "normalizedValue": "3.3%",
+          "required": true,
+          "supportingPassageFragments": ["3.3% for variant"]
+        }
+      ]
+    }
+  ]
+}

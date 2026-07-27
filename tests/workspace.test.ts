@@ -18,9 +18,15 @@ describe('workspace manifests', () => {
     }
 
     expect(pkg.engines.node).toBe('>=22.19.0')
+    expect(pkg.scripts.dev).toBeDefined()
+    expect(pkg.scripts['dev:web']).toBeDefined()
+    expect(pkg.scripts['dev:agent']).toBeDefined()
+    expect(pkg.scripts['db:migrate']).toBeDefined()
     expect(pkg.scripts.typecheck).toBeDefined()
     expect(pkg.scripts.test).toBeDefined()
     expect(pkg.scripts.build).toBeDefined()
     expect(pkg.scripts.check).toBeDefined()
+    expect(pkg.scripts.evaluate).toBeDefined()
+    expect(pkg.scripts['release:check']).toBeDefined()
   })
 })

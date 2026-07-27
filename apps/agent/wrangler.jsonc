@@ -4,6 +4,12 @@
   "compatibility_date": "2026-06-01",
   "compatibility_flags": ["nodejs_compat"],
   "main": "src/app.ts",
+  "workers_dev": false,
+  "vars": {
+    "EXTRACTION_MODEL": "openai/gpt-5.4-mini",
+    "SYNTHESIS_MODEL": "openai/gpt-5.4-mini",
+    "EMBEDDING_MODEL": "text-embedding-3-small"
+  },
   "observability": {
     "enabled": true
   },
