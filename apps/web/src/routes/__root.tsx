@@ -6,6 +6,7 @@ import {
 } from '@tanstack/react-router'
 import type { ReactNode } from 'react'
 
+import { AppFlueProvider } from '../lib/flue-client'
 import appCss from '../styles/app.css?url'
 
 export const Route = createRootRoute({
@@ -28,7 +29,9 @@ function RootComponent() {
         <HeadContent />
       </head>
       <body>
-        <Outlet />
+        <AppFlueProvider>
+          <Outlet />
+        </AppFlueProvider>
         <Scripts />
       </body>
     </html>

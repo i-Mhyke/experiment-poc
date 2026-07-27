@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, inArray } from 'drizzle-orm'
+import { and, asc, count, desc, eq, inArray, sql } from 'drizzle-orm'
 
 import type {
   ConceptType,
@@ -382,6 +382,163 @@ export async function saveExperimentBatch(
   }
 
   return experimentIds
+}
+
+export type MemorySearchParams = {
+  page: number
+  pageSize: number
+  q?: string | undefined
+  status?: ExperimentStatus | undefined
+  channel?: string | undefined
+  tactic?: string | undefined
+}
+
+export type MemoryExperimentListItem = {
+  id: ExperimentId
+  title: string
+  hypothesis: string | null
+  outcomeSummary: string | null
+  status: ExperimentStatus
+  sourceCount: number
+  confidence: number
+  updatedAt: string
+}
+
+function confidenceToPercent(label: (typeof experiments.$inferSelect.confidenceLabel)): number {
+  switch (label) {
+    case 'high':
+      return 90
+    case 'medium':
+      return 65
+    default:
+      return 35
+  }
+}
+
+export async function searchMemoryExperiments(
+  tx: AgencyTx,
+  agencyId: string,
+  params: MemorySearchParams,
+): Promise<{ items: MemoryExperimentListItem[]; total: number }> {
+  if (params.page < 1) {
+    throw new Error('page must be >= 1')
+  }
+
+  const pageSize = params.pageSize
+  const offset = (params.page - 1) * pageSize
+  const q = params.q?.trim() || null
+  const status = params.status ?? null
+  const channel = params.channel?.trim().toLowerCase() || null
+  const tactic = params.tactic?.trim().toLowerCase() || null
+
+  const countResult = await tx.execute(sql`
+    SELECT count(distinct e.id)::int AS total
+    FROM experiments e
+    WHERE e.agency_id = ${agencyId}::uuid
+      AND (${status}::experiment_status IS NULL OR e.status = ${status}::experiment_status)
+      AND (
+        ${q}::text IS NULL
+        OR e.search_vector @@ websearch_to_tsquery('english', ${q})
+        OR e.problem ILIKE '%' || ${q} || '%'
+        OR e.hypothesis ILIKE '%' || ${q} || '%'
+      )
+      AND (
+        ${channel}::text IS NULL
+        OR EXISTS (
+          SELECT 1
+          FROM experiment_concepts ec
+          JOIN concepts c ON c.agency_id = ec.agency_id AND c.id = ec.concept_id
+          WHERE ec.agency_id = e.agency_id
+            AND ec.experiment_id = e.id
+            AND c.concept_type = 'channel'
+            AND c.canonical_name = ${channel}
+        )
+      )
+      AND (
+        ${tactic}::text IS NULL
+        OR EXISTS (
+          SELECT 1
+          FROM experiment_concepts ec
+          JOIN concepts c ON c.agency_id = ec.agency_id AND c.id = ec.concept_id
+          WHERE ec.agency_id = e.agency_id
+            AND ec.experiment_id = e.id
+            AND c.concept_type = 'intervention'
+            AND c.canonical_name = ${tactic}
+        )
+      )
+  `)
+
+  const total = Number((countResult.rows[0] as { total: number } | undefined)?.total ?? 0)
+
+  const rows = await tx.execute(sql`
+    SELECT
+      e.id,
+      coalesce(nullif(trim(e.problem), ''), nullif(trim(e.hypothesis), ''), 'Untitled experiment') AS title,
+      e.hypothesis,
+      e.reported_result AS outcome_summary,
+      e.status,
+      1::int AS source_count,
+      e.confidence_label,
+      e.updated_at
+    FROM experiments e
+    WHERE e.agency_id = ${agencyId}::uuid
+      AND (${status}::experiment_status IS NULL OR e.status = ${status}::experiment_status)
+      AND (
+        ${q}::text IS NULL
+        OR e.search_vector @@ websearch_to_tsquery('english', ${q})
+        OR e.problem ILIKE '%' || ${q} || '%'
+        OR e.hypothesis ILIKE '%' || ${q} || '%'
+      )
+      AND (
+        ${channel}::text IS NULL
+        OR EXISTS (
+          SELECT 1
+          FROM experiment_concepts ec
+          JOIN concepts c ON c.agency_id = ec.agency_id AND c.id = ec.concept_id
+          WHERE ec.agency_id = e.agency_id
+            AND ec.experiment_id = e.id
+            AND c.concept_type = 'channel'
+            AND c.canonical_name = ${channel}
+        )
+      )
+      AND (
+        ${tactic}::text IS NULL
+        OR EXISTS (
+          SELECT 1
+          FROM experiment_concepts ec
+          JOIN concepts c ON c.agency_id = ec.agency_id AND c.id = ec.concept_id
+          WHERE ec.agency_id = e.agency_id
+            AND ec.experiment_id = e.id
+            AND c.concept_type = 'intervention'
+            AND c.canonical_name = ${tactic}
+        )
+      )
+    ORDER BY e.updated_at DESC
+    LIMIT ${pageSize}
+    OFFSET ${offset}
+  `)
+
+  const items = ((rows.rows as Array<{
+    id: string
+    title: string
+    hypothesis: string | null
+    outcome_summary: string | null
+    status: ExperimentStatus
+    source_count: number
+    confidence_label: (typeof experiments.$inferSelect.confidenceLabel)
+    updated_at: string
+  }>) ?? []).map((row) => ({
+    id: row.id as ExperimentId,
+    title: row.title,
+    hypothesis: row.hypothesis,
+    outcomeSummary: row.outcome_summary,
+    status: row.status,
+    sourceCount: Number(row.source_count),
+    confidence: confidenceToPercent(row.confidence_label),
+    updatedAt: row.updated_at,
+  }))
+
+  return { items, total }
 }
 
 export async function listExperiments(

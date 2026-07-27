@@ -16,11 +16,11 @@ export const WebEnvSchema = v.object({
 })
 
 export type WebEnv = v.InferOutput<typeof WebEnvSchema> & {
-  AGENT?: Fetcher
+  AGENT?: { fetch: typeof fetch }
 }
 
 export function parseWebEnv(
-  env: Record<string, unknown> & { AGENT?: Fetcher },
+  env: Record<string, unknown> & { AGENT?: { fetch: typeof fetch } },
 ): WebEnv {
   const parsed = v.parse(WebEnvSchema, env)
   return {

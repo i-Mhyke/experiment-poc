@@ -8,5 +8,6 @@ interface Env {
 }
 
 declare module 'cloudflare:workers' {
+  export const env: Env
   interface Env extends Cloudflare.Env {}
 }

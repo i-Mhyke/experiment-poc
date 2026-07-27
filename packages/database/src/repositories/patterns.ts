@@ -164,3 +164,63 @@ export async function listChannelPatterns(
     experiment_ids: string[]
   }>
 }
+
+export async function listOutcomePatterns(
+  tx: AgencyTx,
+  agencyId: string,
+  minExperiments = 2,
+  limit = 10,
+) {
+  const rows = await tx.execute(sql`
+    SELECT
+      c.canonical_name AS key,
+      c.display_name AS label,
+      count(distinct em.experiment_id)::int AS experiment_count,
+      count(distinct em.experiment_id) FILTER (WHERE em.direction = 'increase')::int AS positive_count,
+      count(distinct em.experiment_id) FILTER (WHERE em.direction = 'decrease')::int AS negative_count,
+      array_agg(distinct em.experiment_id) AS experiment_ids
+    FROM experiment_metrics em
+    JOIN concepts c
+      ON c.agency_id = em.agency_id
+     AND c.id = em.metric_concept_id
+    WHERE em.agency_id = ${agencyId}::uuid
+    GROUP BY c.canonical_name, c.display_name
+    HAVING count(distinct em.experiment_id) >= ${minExperiments}
+    ORDER BY experiment_count DESC, label ASC
+    LIMIT ${limit}
+  `)
+
+  return rows.rows as Array<{
+    key: string
+    label: string
+    experiment_count: number
+    positive_count: number
+    negative_count: number
+    experiment_ids: string[]
+  }>
+}
+
+export async function countPatternDirections(
+  tx: AgencyTx,
+  agencyId: string,
+  experimentIds: string[],
+): Promise<{ positiveCount: number; negativeCount: number }> {
+  if (experimentIds.length === 0) {
+    return { positiveCount: 0, negativeCount: 0 }
+  }
+
+  const result = await tx.execute(sql`
+    SELECT
+      count(distinct experiment_id) FILTER (WHERE direction = 'increase')::int AS positive_count,
+      count(distinct experiment_id) FILTER (WHERE direction = 'decrease')::int AS negative_count
+    FROM experiment_metrics
+    WHERE agency_id = ${agencyId}::uuid
+      AND experiment_id = ANY(${experimentIds}::uuid[])
+  `)
+
+  const row = result.rows[0] as { positive_count: number; negative_count: number } | undefined
+  return {
+    positiveCount: row?.positive_count ?? 0,
+    negativeCount: row?.negative_count ?? 0,
+  }
+}

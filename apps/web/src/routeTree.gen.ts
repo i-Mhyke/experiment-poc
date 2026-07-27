@@ -10,33 +10,113 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AgenciesAgencyIdRouteImport } from './routes/agencies.$agencyId'
+import { Route as AgenciesAgencyIdAskRouteImport } from './routes/agencies.$agencyId.ask'
+import { Route as AgenciesAgencyIdMemoryRouteImport } from './routes/agencies.$agencyId.memory'
+import { Route as AgenciesAgencyIdPatternsRouteImport } from './routes/agencies.$agencyId.patterns'
+import { Route as ApiFlueSplatRouteImport } from './routes/api.flue.$'
+import { Route as AgenciesAgencyIdMemoryExperimentIdRouteImport } from './routes/agencies.$agencyId.memory.$experimentId'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AgenciesAgencyIdRoute = AgenciesAgencyIdRouteImport.update({
+  id: '/agencies/$agencyId',
+  path: '/agencies/$agencyId',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AgenciesAgencyIdAskRoute = AgenciesAgencyIdAskRouteImport.update({
+  id: '/ask',
+  path: '/ask',
+  getParentRoute: () => AgenciesAgencyIdRoute,
+} as any)
+const AgenciesAgencyIdMemoryRoute = AgenciesAgencyIdMemoryRouteImport.update({
+  id: '/memory',
+  path: '/memory',
+  getParentRoute: () => AgenciesAgencyIdRoute,
+} as any)
+const AgenciesAgencyIdPatternsRoute =
+  AgenciesAgencyIdPatternsRouteImport.update({
+    id: '/patterns',
+    path: '/patterns',
+    getParentRoute: () => AgenciesAgencyIdRoute,
+  } as any)
+const ApiFlueSplatRoute = ApiFlueSplatRouteImport.update({
+  id: '/api/flue/$',
+  path: '/api/flue/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AgenciesAgencyIdMemoryExperimentIdRoute =
+  AgenciesAgencyIdMemoryExperimentIdRouteImport.update({
+    id: '/$experimentId',
+    path: '/$experimentId',
+    getParentRoute: () => AgenciesAgencyIdMemoryRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/agencies/$agencyId': typeof AgenciesAgencyIdRouteWithChildren
+  '/agencies/$agencyId/ask': typeof AgenciesAgencyIdAskRoute
+  '/agencies/$agencyId/memory': typeof AgenciesAgencyIdMemoryRouteWithChildren
+  '/agencies/$agencyId/patterns': typeof AgenciesAgencyIdPatternsRoute
+  '/api/flue/$': typeof ApiFlueSplatRoute
+  '/agencies/$agencyId/memory/$experimentId': typeof AgenciesAgencyIdMemoryExperimentIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/agencies/$agencyId': typeof AgenciesAgencyIdRouteWithChildren
+  '/agencies/$agencyId/ask': typeof AgenciesAgencyIdAskRoute
+  '/agencies/$agencyId/memory': typeof AgenciesAgencyIdMemoryRouteWithChildren
+  '/agencies/$agencyId/patterns': typeof AgenciesAgencyIdPatternsRoute
+  '/api/flue/$': typeof ApiFlueSplatRoute
+  '/agencies/$agencyId/memory/$experimentId': typeof AgenciesAgencyIdMemoryExperimentIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/agencies/$agencyId': typeof AgenciesAgencyIdRouteWithChildren
+  '/agencies/$agencyId/ask': typeof AgenciesAgencyIdAskRoute
+  '/agencies/$agencyId/memory': typeof AgenciesAgencyIdMemoryRouteWithChildren
+  '/agencies/$agencyId/patterns': typeof AgenciesAgencyIdPatternsRoute
+  '/api/flue/$': typeof ApiFlueSplatRoute
+  '/agencies/$agencyId/memory/$experimentId': typeof AgenciesAgencyIdMemoryExperimentIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/'
+  fullPaths:
+    | '/'
+    | '/agencies/$agencyId'
+    | '/agencies/$agencyId/ask'
+    | '/agencies/$agencyId/memory'
+    | '/agencies/$agencyId/patterns'
+    | '/api/flue/$'
+    | '/agencies/$agencyId/memory/$experimentId'
   fileRoutesByTo: FileRoutesByTo
-  to: '/'
-  id: '__root__' | '/'
+  to:
+    | '/'
+    | '/agencies/$agencyId'
+    | '/agencies/$agencyId/ask'
+    | '/agencies/$agencyId/memory'
+    | '/agencies/$agencyId/patterns'
+    | '/api/flue/$'
+    | '/agencies/$agencyId/memory/$experimentId'
+  id:
+    | '__root__'
+    | '/'
+    | '/agencies/$agencyId'
+    | '/agencies/$agencyId/ask'
+    | '/agencies/$agencyId/memory'
+    | '/agencies/$agencyId/patterns'
+    | '/api/flue/$'
+    | '/agencies/$agencyId/memory/$experimentId'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AgenciesAgencyIdRoute: typeof AgenciesAgencyIdRouteWithChildren
+  ApiFlueSplatRoute: typeof ApiFlueSplatRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -48,11 +128,85 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/agencies/$agencyId': {
+      id: '/agencies/$agencyId'
+      path: '/agencies/$agencyId'
+      fullPath: '/agencies/$agencyId'
+      preLoaderRoute: typeof AgenciesAgencyIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/agencies/$agencyId/ask': {
+      id: '/agencies/$agencyId/ask'
+      path: '/ask'
+      fullPath: '/agencies/$agencyId/ask'
+      preLoaderRoute: typeof AgenciesAgencyIdAskRouteImport
+      parentRoute: typeof AgenciesAgencyIdRoute
+    }
+    '/agencies/$agencyId/memory': {
+      id: '/agencies/$agencyId/memory'
+      path: '/memory'
+      fullPath: '/agencies/$agencyId/memory'
+      preLoaderRoute: typeof AgenciesAgencyIdMemoryRouteImport
+      parentRoute: typeof AgenciesAgencyIdRoute
+    }
+    '/agencies/$agencyId/patterns': {
+      id: '/agencies/$agencyId/patterns'
+      path: '/patterns'
+      fullPath: '/agencies/$agencyId/patterns'
+      preLoaderRoute: typeof AgenciesAgencyIdPatternsRouteImport
+      parentRoute: typeof AgenciesAgencyIdRoute
+    }
+    '/api/flue/$': {
+      id: '/api/flue/$'
+      path: '/api/flue/$'
+      fullPath: '/api/flue/$'
+      preLoaderRoute: typeof ApiFlueSplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/agencies/$agencyId/memory/$experimentId': {
+      id: '/agencies/$agencyId/memory/$experimentId'
+      path: '/$experimentId'
+      fullPath: '/agencies/$agencyId/memory/$experimentId'
+      preLoaderRoute: typeof AgenciesAgencyIdMemoryExperimentIdRouteImport
+      parentRoute: typeof AgenciesAgencyIdMemoryRoute
+    }
   }
 }
 
+interface AgenciesAgencyIdMemoryRouteChildren {
+  AgenciesAgencyIdMemoryExperimentIdRoute: typeof AgenciesAgencyIdMemoryExperimentIdRoute
+}
+
+const AgenciesAgencyIdMemoryRouteChildren: AgenciesAgencyIdMemoryRouteChildren =
+  {
+    AgenciesAgencyIdMemoryExperimentIdRoute:
+      AgenciesAgencyIdMemoryExperimentIdRoute,
+  }
+
+const AgenciesAgencyIdMemoryRouteWithChildren =
+  AgenciesAgencyIdMemoryRoute._addFileChildren(
+    AgenciesAgencyIdMemoryRouteChildren,
+  )
+
+interface AgenciesAgencyIdRouteChildren {
+  AgenciesAgencyIdAskRoute: typeof AgenciesAgencyIdAskRoute
+  AgenciesAgencyIdMemoryRoute: typeof AgenciesAgencyIdMemoryRouteWithChildren
+  AgenciesAgencyIdPatternsRoute: typeof AgenciesAgencyIdPatternsRoute
+}
+
+const AgenciesAgencyIdRouteChildren: AgenciesAgencyIdRouteChildren = {
+  AgenciesAgencyIdAskRoute: AgenciesAgencyIdAskRoute,
+  AgenciesAgencyIdMemoryRoute: AgenciesAgencyIdMemoryRouteWithChildren,
+  AgenciesAgencyIdPatternsRoute: AgenciesAgencyIdPatternsRoute,
+}
+
+const AgenciesAgencyIdRouteWithChildren =
+  AgenciesAgencyIdRoute._addFileChildren(AgenciesAgencyIdRouteChildren)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AgenciesAgencyIdRoute: AgenciesAgencyIdRouteWithChildren,
+  ApiFlueSplatRoute: ApiFlueSplatRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
