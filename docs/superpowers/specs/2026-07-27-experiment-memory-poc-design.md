@@ -46,7 +46,7 @@ HTML upload is the default ingestion method. URL ingestion is also supported. So
 - Automated publishing or external writes beyond source retrieval.
 - A review-management dashboard.
 
-The POC assumes a trusted operator who may intentionally switch between agencies. `agency_id` prevents accidental data mixing; it is not a substitute for user authorization in a later product.
+The POC assumes a trusted operator who may intentionally switch between agencies. `agency_id` prevents accidental data mixing; it is not a substitute for user authorization in a future product.
 
 ## 4. Repository architecture
 
@@ -369,7 +369,7 @@ The views expose:
 - target node type and ID
 - relationship metadata
 
-Graph queries use ordinary joins for one- and two-hop traversal. Recursive CTEs are reserved for later requirements that need deeper paths.
+Graph queries use ordinary joins for one- and two-hop traversal. Recursive CTEs are reserved for future requirements that need deeper paths.
 
 ## 8. Ingestion flow
 
@@ -775,7 +775,7 @@ Deployment order:
 
 Required production secrets:
 
-- web: `DATABASE_URL`
+- web: `DATABASE_URL`, `FLUE_INTERNAL_TOKEN`
 - agent: `DATABASE_URL`, `OPENAI_API_KEY`, `FLUE_INTERNAL_TOKEN`
 
 Non-secret configuration includes extraction model, synthesis model, embedding model, prompt versions, schema version, and retrieval configuration version.
