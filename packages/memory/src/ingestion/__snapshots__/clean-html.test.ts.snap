@@ -1,0 +1,81 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`cleanHtml > extracts article content with metadata and ordered blocks 1`] = `
+{
+  "blocks": [
+    {
+      "headingPath": [],
+      "kind": "paragraph",
+      "ordinal": 0,
+      "text": "Growth Team",
+    },
+    {
+      "headingPath": [],
+      "kind": "paragraph",
+      "ordinal": 1,
+      "text": "The retailer tested a simplified checkout form across 120,000 monthly visitors over 21 days.",
+    },
+    {
+      "headingPath": [
+        undefined,
+        "Results",
+      ],
+      "kind": "heading",
+      "ordinal": 2,
+      "text": "Results",
+    },
+    {
+      "headingPath": [
+        undefined,
+        "Results",
+      ],
+      "kind": "paragraph",
+      "ordinal": 3,
+      "text": "Conversion rate increased from 2.4% to 3.1%, a 29% relative lift.",
+    },
+    {
+      "headingPath": [
+        undefined,
+        "Results",
+      ],
+      "kind": "paragraph",
+      "ordinal": 4,
+      "text": "Revenue per visitor rose by $0.42 during the test window.",
+    },
+    {
+      "headingPath": [
+        undefined,
+        "Learning",
+      ],
+      "kind": "heading",
+      "ordinal": 5,
+      "text": "Learning",
+    },
+    {
+      "headingPath": [
+        undefined,
+        "Learning",
+      ],
+      "kind": "paragraph",
+      "ordinal": 6,
+      "text": "Reducing form fields improved completion without harming order value.",
+    },
+  ],
+  "byline": "Growth Team",
+  "cleanedText": "Growth Team
+
+The retailer tested a simplified checkout form across 120,000 monthly visitors over 21 days.
+
+Results
+
+Conversion rate increased from 2.4% to 3.1%, a 29% relative lift.
+
+Revenue per visitor rose by $0.42 during the test window.
+
+Learning
+
+Reducing form fields improved completion without harming order value.",
+  "title": "Checkout Lift Case Study",
+  "warnings": [],
+}
+`;
