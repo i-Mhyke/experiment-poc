@@ -1,6 +1,10 @@
 import type { AgencyId, AskMemoryInput, AskMemoryOutput } from '@experiment-memory/contracts'
 import { AskMemoryInputSchema, AskMemoryOutputSchema } from '@experiment-memory/contracts'
-import { createDatabase, withAgencyTransaction } from '@experiment-memory/database'
+import {
+  createDatabase,
+  createMemoryQuery,
+  withAgencyTransaction,
+} from '@experiment-memory/database'
 import { defineAgent, defineWorkflow } from '@flue/runtime'
 import type { WorkflowRouteHandler, WorkflowRunsHandler } from '@flue/runtime'
 import { env } from 'cloudflare:workers'
@@ -8,7 +12,10 @@ import { env } from 'cloudflare:workers'
 import synthesizeAnswerPrompt from '../prompts/synthesize-answer.md?raw'
 import type { AgentBindings } from '../app'
 import {
-  buildEvidencePacket,
+  persistAnswerResult,
+  persistRetrievalResult,
+  retrieveAndBuildEvidencePacket,
+  RETRIEVAL_VERSION,
   synthesizeAnswer,
 } from '../services/answering'
 import { createIngestServices } from '../services/deps'
@@ -19,17 +26,41 @@ import { createWorkflowAuth } from './workflow-auth'
 export async function runAskMemory(
   bindings: AgentBindings,
   input: AskMemoryInput,
+  runId: string,
   harness: Parameters<Parameters<typeof defineWorkflow>[0]['run']>[0]['harness'],
 ): Promise<AskMemoryOutput> {
   const services = createIngestServices(bindings)
   const db = createDatabase(bindings.DATABASE_URL)
 
-  const packet = await withAgencyTransaction(db, input.agencyId, async (tx) =>
-    buildEvidencePacket(tx, input.agencyId, input.question, services.embeddingClient),
+  const { queryId, packet } = await withAgencyTransaction(
+    db,
+    input.agencyId,
+    async (tx) => {
+      const retrieval = await retrieveAndBuildEvidencePacket(
+        tx,
+        input.agencyId,
+        input.question,
+        services.embeddingClient,
+      )
+
+      const queryId = await createMemoryQuery(tx, input.agencyId, {
+        flueRunId: runId,
+        question: input.question,
+        detectedConcepts: retrieval.analysis.concepts.map((concept) => concept.canonical),
+        retrievalConfigVersion: RETRIEVAL_VERSION,
+      })
+
+      await persistRetrievalResult(tx, input.agencyId, queryId, retrieval.rankedCandidates)
+
+      return {
+        queryId,
+        packet: retrieval.packet,
+      }
+    },
   )
 
   const session = await harness.session('synthesis')
-  return synthesizeAnswer(
+  const output = await synthesizeAnswer(
     {
       prompt: createSessionPrompt(session),
       systemPrompt: synthesizeAnswerPrompt,
@@ -38,6 +69,12 @@ export async function runAskMemory(
     },
     packet,
   )
+
+  await withAgencyTransaction(db, input.agencyId as AgencyId, async (tx) => {
+    await persistAnswerResult(tx, input.agencyId, queryId, output)
+  })
+
+  return output
 }
 
 const workflow = defineWorkflow({
@@ -45,8 +82,9 @@ const workflow = defineWorkflow({
   input: AskMemoryInputSchema,
   output: AskMemoryOutputSchema,
   async run({ harness, input, log }) {
+    const runId = harness.name
     log.info('Answering memory question', { agencyId: input.agencyId })
-    return runAskMemory(env as AgentBindings, input, harness)
+    return runAskMemory(env as AgentBindings, input, runId, harness)
   },
 })
 

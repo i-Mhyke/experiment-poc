@@ -1,10 +1,12 @@
-export type GraphEdge = {
-  fromId: string
-  toId: string
-  relation: string
+export type MemoryGraphEdge = {
   agencyId: string
-  reason: string
-  score: number
+  sourceNodeType: string
+  sourceNodeId: string
+  relation: string
+  targetNodeType: string
+  targetNodeId: string
+  experimentId: string | null
+  metadata: Record<string, unknown> | null
 }
 
 export type GraphSeedCandidate = {
@@ -19,45 +21,118 @@ export type GraphExpansion = {
   path: string[]
 }
 
+function conceptLabel(edge: MemoryGraphEdge): string {
+  const label = edge.metadata?.label
+  return typeof label === 'string' ? label : edge.targetNodeId
+}
+
+function relationPrefix(edge: MemoryGraphEdge): string {
+  if (edge.relation === 'measures' || edge.metadata?.conceptType === 'metric') {
+    return 'Same metric'
+  }
+
+  if (edge.relation === 'reports' || edge.relation === 'generates') {
+    return 'Related learning'
+  }
+
+  return 'Same concept'
+}
+
+function addExpansion(
+  map: Map<string, GraphExpansion>,
+  experimentId: string,
+  score: number,
+  reason: string,
+  path: string[],
+): void {
+  const existing = map.get(experimentId)
+  if (!existing || score > existing.score) {
+    map.set(experimentId, { experimentId, score, reason, path })
+  }
+}
+
 export function expandGraph(
   seedCandidates: GraphSeedCandidate[],
-  edges: GraphEdge[],
+  seedConceptIds: string[],
+  edges: MemoryGraphEdge[],
   agencyId: string,
+  requestedConceptIds: Set<string> = new Set(seedConceptIds),
   maxHops = 2,
 ): GraphExpansion[] {
-  const seeds = new Set(seedCandidates.map((candidate) => candidate.experimentId))
+  const seedExperiments = new Set(
+    seedCandidates
+      .filter((candidate) => candidate.agencyId === agencyId)
+      .map((candidate) => candidate.experimentId),
+  )
   const expansions = new Map<string, GraphExpansion>()
+  const agencyEdges = edges.filter((edge) => edge.agencyId === agencyId)
 
-  for (const edge of edges) {
+  for (const edge of agencyEdges) {
     if (edge.agencyId !== agencyId) {
       continue
     }
 
-    const connectsSeed = seeds.has(edge.fromId) || seeds.has(edge.toId)
-    if (!connectsSeed) {
-      continue
-    }
-
-    const experimentId = seeds.has(edge.fromId) ? edge.toId : edge.fromId
-    if (seeds.has(experimentId)) {
-      continue
-    }
-
-    const hopScore = edge.score
-    if (hopScore <= 0 || hopScore > maxHops) {
-      continue
-    }
-
-    const existing = expansions.get(experimentId)
-    if (!existing || hopScore > existing.score) {
-      expansions.set(experimentId, {
-        experimentId,
-        score: hopScore,
-        reason: edge.reason,
-        path: [edge.fromId, edge.toId],
-      })
+    if (
+      edge.sourceNodeType === 'experiment' &&
+      edge.targetNodeType === 'concept' &&
+      requestedConceptIds.has(edge.targetNodeId) &&
+      edge.experimentId &&
+      !seedExperiments.has(edge.experimentId)
+    ) {
+      const label = conceptLabel(edge)
+      addExpansion(expansions, edge.experimentId, 1.0, `${relationPrefix(edge)}: ${label}`, [
+        `concept:${edge.targetNodeId}`,
+        `experiment:${edge.experimentId}`,
+      ])
     }
   }
 
-  return [...expansions.values()].sort((left, right) => right.score - left.score)
+  if (maxHops < 2) {
+    return [...expansions.values()].sort(
+      (left, right) => right.score - left.score || left.experimentId.localeCompare(right.experimentId),
+    )
+  }
+
+  const conceptsByExperiment = new Map<string, string[]>()
+  for (const edge of agencyEdges) {
+    if (
+      edge.sourceNodeType === 'experiment' &&
+      edge.targetNodeType === 'concept' &&
+      edge.experimentId
+    ) {
+      const concepts = conceptsByExperiment.get(edge.experimentId) ?? []
+      concepts.push(edge.targetNodeId)
+      conceptsByExperiment.set(edge.experimentId, concepts)
+    }
+  }
+
+  for (const seedId of seedExperiments) {
+    const seedConcepts = conceptsByExperiment.get(seedId) ?? []
+
+    for (const conceptId of seedConcepts) {
+      for (const edge of agencyEdges) {
+        if (
+          edge.sourceNodeType !== 'experiment' ||
+          edge.targetNodeType !== 'concept' ||
+          edge.targetNodeId !== conceptId ||
+          !edge.experimentId ||
+          edge.experimentId === seedId ||
+          seedExperiments.has(edge.experimentId)
+        ) {
+          continue
+        }
+
+        const label = conceptLabel(edge)
+        addExpansion(expansions, edge.experimentId, 0.5, `Shared ${label}`, [
+          `experiment:${seedId}`,
+          `concept:${conceptId}`,
+          `experiment:${edge.experimentId}`,
+        ])
+      }
+    }
+  }
+
+  return [...expansions.values()].sort(
+    (left, right) => right.score - left.score || left.experimentId.localeCompare(right.experimentId),
+  )
 }

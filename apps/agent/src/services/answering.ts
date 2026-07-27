@@ -1,6 +1,7 @@
 import type {
   AgencyId,
   AskMemoryOutput,
+  CandidateScore,
   ExperimentId,
   PassageId,
   QueryId,
@@ -11,19 +12,19 @@ import {
 } from '@experiment-memory/contracts'
 import type { AgencyTx } from '@experiment-memory/database'
 import {
-  expandGraphOneHop,
+  finalizeMemoryQuery,
   getExperimentDetail,
-  searchExperimentsByConcepts,
-  searchExperimentsFullText,
-  searchExperimentsSemantic,
+  saveQueryCandidates,
+  saveQueryCitations,
   searchPassagesFullText,
   searchPassagesSemantic,
 } from '@experiment-memory/database'
-import { buildFullTextQuery, matchConcepts, rankCandidates } from '@experiment-memory/memory'
+import { analyzeQuery } from '@experiment-memory/memory'
 
 import type { EmbeddingClient } from './embedding-client'
 import type { StructuredPrompt } from './extraction'
 import { RETRIEVAL_CONFIG_VERSION, SYNTHESIS_MODEL } from './model-config'
+import { retrieveCandidates } from './retrieval'
 
 export type EvidencePacketExperiment = {
   experimentId: ExperimentId
@@ -54,68 +55,43 @@ export type AnsweringDeps = {
   model?: string
 }
 
-export async function buildEvidencePacket(
+export type RetrievalResult = {
+  analysis: ReturnType<typeof analyzeQuery>
+  rankedCandidates: CandidateScore[]
+  packet: EvidencePacket
+}
+
+const MAX_EXPERIMENTS = 8
+const MAX_PASSAGES = 12
+
+export async function retrieveAndBuildEvidencePacket(
   tx: AgencyTx,
   agencyId: AgencyId,
   question: string,
   embeddingClient: EmbeddingClient,
-): Promise<EvidencePacket> {
-  const concepts = matchConcepts(question)
-  const fullTextQuery = buildFullTextQuery(question)
+): Promise<RetrievalResult> {
+  const analysis = analyzeQuery(question)
   const [queryVector] = await embeddingClient.embed([question])
-
-  const semantic = queryVector
-    ? await searchExperimentsSemantic(tx, agencyId, queryVector, 30)
-    : []
-  const fullText = await searchExperimentsFullText(tx, agencyId, fullTextQuery, 30)
-  const taxonomy = await searchExperimentsByConcepts(
+  const rankedCandidates = await retrieveCandidates(
     tx,
     agencyId,
-    concepts.map((concept) => concept.canonical),
-    undefined,
-    30,
+    analysis,
+    queryVector ?? null,
   )
 
-  const ranked = rankCandidates([
-    semantic.map((candidate) => ({
-      experimentId: candidate.experimentId,
-      semanticScore: candidate.score,
-      retrievalReason: candidate.reason,
-    })),
-    fullText.map((candidate) => ({
-      experimentId: candidate.experimentId,
-      fullTextScore: candidate.score,
-      retrievalReason: candidate.reason,
-    })),
-    taxonomy.map((candidate) => ({
-      experimentId: candidate.experimentId,
-      taxonomyGraphScore: candidate.score,
-      retrievalReason: candidate.reason,
-    })),
-  ])
+  const selectedExperimentIds = rankedCandidates
+    .slice(0, MAX_EXPERIMENTS)
+    .map((candidate) => candidate.experimentId)
 
-  const seedIds = ranked.slice(0, 12).map((candidate) => candidate.experimentId)
-  const graph = await expandGraphOneHop(tx, agencyId, seedIds, 12)
-  const merged = rankCandidates([
-    ranked.map((candidate) => ({
-      experimentId: candidate.experimentId,
-      semanticScore: candidate.semanticScore,
-      fullTextScore: candidate.fullTextScore,
-      taxonomyGraphScore: candidate.taxonomyGraphScore,
-      retrievalReason: candidate.retrievalReason,
-    })),
-    graph.map((candidate) => ({
-      experimentId: candidate.experimentId,
-      taxonomyGraphScore: candidate.score,
-      retrievalReason: candidate.reason,
-    })),
-  ])
-
-  const selectedExperimentIds = merged.slice(0, 8).map((candidate) => candidate.experimentId)
   const passageSemantic = queryVector
-    ? await searchPassagesSemantic(tx, agencyId, queryVector, 12)
+    ? await searchPassagesSemantic(tx, agencyId, queryVector, MAX_PASSAGES)
     : []
-  const passageFullText = await searchPassagesFullText(tx, agencyId, fullTextQuery, 12)
+  const passageFullText = await searchPassagesFullText(
+    tx,
+    agencyId,
+    analysis.fullTextQuery,
+    MAX_PASSAGES,
+  )
 
   const passageScores = new Map<string, number>()
   for (const row of [...passageSemantic, ...passageFullText]) {
@@ -124,7 +100,7 @@ export async function buildEvidencePacket(
 
   const selectedPassageIds = [...passageScores.entries()]
     .sort((left, right) => right[1] - left[1])
-    .slice(0, 12)
+    .slice(0, MAX_PASSAGES)
     .map(([passageId]) => passageId as PassageId)
 
   const experiments: EvidencePacketExperiment[] = []
@@ -169,9 +145,13 @@ export async function buildEvidencePacket(
   }
 
   return {
-    question,
-    experiments,
-    passages,
+    analysis,
+    rankedCandidates,
+    packet: {
+      question,
+      experiments,
+      passages,
+    },
   }
 }
 
@@ -239,6 +219,27 @@ export async function synthesizeAnswer(
   })
 
   return validateAnswerCitations(packet, response.data)
+}
+
+export async function persistRetrievalResult(
+  tx: AgencyTx,
+  agencyId: AgencyId,
+  queryId: QueryId,
+  rankedCandidates: CandidateScore[],
+): Promise<void> {
+  await saveQueryCandidates(tx, agencyId, queryId, rankedCandidates)
+}
+
+export async function persistAnswerResult(
+  tx: AgencyTx,
+  agencyId: AgencyId,
+  queryId: QueryId,
+  output: AskMemoryOutput,
+): Promise<void> {
+  await finalizeMemoryQuery(tx, agencyId, queryId, output)
+  if (output.status === 'success') {
+    await saveQueryCitations(tx, agencyId, queryId, output.findings)
+  }
 }
 
 export type PersistedAnswer = {

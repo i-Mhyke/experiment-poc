@@ -175,6 +175,26 @@ export type GraphEdge = {
   metadata: Record<string, unknown> | null
 }
 
+export async function findConceptIdsByCanonicalNames(
+  tx: AgencyTx,
+  agencyId: string,
+  canonicalNames: string[],
+): Promise<string[]> {
+  if (canonicalNames.length === 0) {
+    return []
+  }
+
+  const normalized = canonicalNames.map((name) => name.trim().toLowerCase())
+  const rows = await tx
+    .select({ id: concepts.id })
+    .from(concepts)
+    .where(
+      and(eq(concepts.agencyId, agencyId), inArray(concepts.canonicalName, normalized)),
+    )
+
+  return rows.map((row) => row.id)
+}
+
 export async function getGraphEdgesForExperiments(
   tx: AgencyTx,
   agencyId: string,
@@ -199,7 +219,27 @@ export async function getGraphEdgesForExperiments(
       AND experiment_id = ANY(${experimentIds}::uuid[])
   `)
 
-  return (rows.rows as GraphEdge[]) ?? []
+  return (
+    (rows.rows as Array<{
+      agency_id: string
+      source_node_type: string
+      source_node_id: string
+      relation: string
+      target_node_type: string
+      target_node_id: string
+      experiment_id: string | null
+      metadata: Record<string, unknown> | null
+    }>) ?? []
+  ).map((row) => ({
+    agencyId: row.agency_id,
+    sourceNodeType: row.source_node_type,
+    sourceNodeId: row.source_node_id,
+    relation: row.relation,
+    targetNodeType: row.target_node_type,
+    targetNodeId: row.target_node_id,
+    experimentId: row.experiment_id,
+    metadata: row.metadata,
+  }))
 }
 
 export async function expandGraphOneHop(

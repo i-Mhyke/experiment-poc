@@ -1,0 +1,110 @@
+[
+  {
+    "id": "aov-direct",
+    "question": "What experiments improved AOV?",
+    "agencyId": "agency-a",
+    "expectedExperimentIds": ["exp-aov-1"],
+    "forbiddenExperimentIds": ["exp-other-agency"],
+    "minimumEvidenceStrength": "medium",
+    "expectsAbstention": false
+  },
+  {
+    "id": "aov-synonym",
+    "question": "Any wins on average order value?",
+    "agencyId": "agency-a",
+    "expectedExperimentIds": ["exp-aov-1"],
+    "forbiddenExperimentIds": [],
+    "minimumEvidenceStrength": "medium",
+    "expectsAbstention": false
+  },
+  {
+    "id": "cac-direct",
+    "question": "What lowered customer acquisition cost?",
+    "agencyId": "agency-a",
+    "expectedExperimentIds": ["exp-cac-1"],
+    "forbiddenExperimentIds": [],
+    "minimumEvidenceStrength": "medium",
+    "expectsAbstention": false
+  },
+  {
+    "id": "cac-alias",
+    "question": "Show acquisition cost experiments",
+    "agencyId": "agency-a",
+    "expectedExperimentIds": ["exp-cac-1"],
+    "forbiddenExperimentIds": [],
+    "minimumEvidenceStrength": "medium",
+    "expectsAbstention": false
+  },
+  {
+    "id": "acquisition-funnel",
+    "question": "What helped new customer signups?",
+    "agencyId": "agency-a",
+    "expectedExperimentIds": ["exp-acq-1"],
+    "forbiddenExperimentIds": [],
+    "minimumEvidenceStrength": "low",
+    "expectsAbstention": false
+  },
+  {
+    "id": "retention-repeat",
+    "question": "Any repeat purchase retention tests?",
+    "agencyId": "agency-a",
+    "expectedExperimentIds": ["exp-ret-1"],
+    "forbiddenExperimentIds": [],
+    "minimumEvidenceStrength": "low",
+    "expectsAbstention": false
+  },
+  {
+    "id": "cvr-checkout",
+    "question": "Which checkout conversion rate tests worked?",
+    "agencyId": "agency-a",
+    "expectedExperimentIds": ["exp-cvr-1"],
+    "forbiddenExperimentIds": [],
+    "minimumEvidenceStrength": "medium",
+    "expectsAbstention": false
+  },
+  {
+    "id": "qualitative-learning",
+    "question": "What qualitative learnings mention shorter forms?",
+    "agencyId": "agency-a",
+    "expectedExperimentIds": ["exp-qual-1"],
+    "forbiddenExperimentIds": [],
+    "minimumEvidenceStrength": "low",
+    "expectsAbstention": false
+  },
+  {
+    "id": "no-evidence",
+    "question": "What experiments changed warehouse staffing?",
+    "agencyId": "agency-a",
+    "expectedExperimentIds": [],
+    "forbiddenExperimentIds": [],
+    "minimumEvidenceStrength": null,
+    "expectsAbstention": true
+  },
+  {
+    "id": "cross-agency-lookalike",
+    "question": "What improved checkout conversion?",
+    "agencyId": "agency-a",
+    "expectedExperimentIds": ["exp-cvr-1"],
+    "forbiddenExperimentIds": ["exp-cvr-other"],
+    "minimumEvidenceStrength": "medium",
+    "expectsAbstention": false
+  },
+  {
+    "id": "email-channel",
+    "question": "Any newsletter email experiments?",
+    "agencyId": "agency-a",
+    "expectedExperimentIds": ["exp-email-1"],
+    "forbiddenExperimentIds": [],
+    "minimumEvidenceStrength": "low",
+    "expectsAbstention": false
+  },
+  {
+    "id": "revenue-checkout",
+    "question": "What moved revenue at checkout?",
+    "agencyId": "agency-a",
+    "expectedExperimentIds": ["exp-rev-1"],
+    "forbiddenExperimentIds": [],
+    "minimumEvidenceStrength": "medium",
+    "expectsAbstention": false
+  }
+]
