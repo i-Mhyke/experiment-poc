@@ -1,0 +1,29 @@
+{
+  "name": "@experiment-memory/database",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:integration": "vitest run --config vitest.integration.config.ts",
+    "check": "pnpm typecheck && pnpm test && pnpm test:integration",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "drizzle-kit migrate"
+  },
+  "dependencies": {
+    "@experiment-memory/contracts": "workspace:*",
+    "@neondatabase/serverless": "^1.0.1",
+    "drizzle-orm": "^0.44.5",
+    "valibot": "^1.4.2"
+  },
+  "devDependencies": {
+    "@types/node": "^22.17.2",
+    "drizzle-kit": "^0.31.4",
+    "typescript": "^5.9.3",
+    "vitest": "^4.1.10"
+  }
+}
