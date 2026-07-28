@@ -13,6 +13,7 @@ test-results
 .DS_Store
 .superpowers
 .pnpm-store
+tmp/
 apps/agent/.flue-vite
 apps/agent/.flue-vite.wrangler.jsonc
 apps/agent/dist
