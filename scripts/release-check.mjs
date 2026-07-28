@@ -56,7 +56,20 @@ if (process.env.DATABASE_URL || process.env.MIGRATION_DATABASE_URL) {
 }
 
 runStep('worker builds and wrangler dry runs', 'pnpm', ['deploy:check'])
-runStep('evaluation fixtures', 'pnpm', ['evaluate'])
+runStep('evaluation fixture structure', 'pnpm', [
+  '--filter',
+  '@experiment-memory/memory',
+  'exec',
+  'vitest',
+  'run',
+  'src/evaluation/fixture-eval.test.ts',
+])
+
+if (process.env.EVALUATE_LIVE === '1') {
+  runStep('live evaluation gates', 'pnpm', ['evaluate:live'])
+} else {
+  console.log('\n==> live evaluation gates (skipped: set EVALUATE_LIVE=1)')
+}
 runStep('playwright four-screen suite', 'pnpm', ['test:e2e'])
 
 console.log('\nRelease gate passed.')

@@ -1,7 +1,8 @@
 import type { SourceId } from '@experiment-memory/contracts'
 
+import { allocatePassageIds, type IdentifiedPassageDraft } from './allocate-passage-ids'
 import { cleanHtml, type CleanedDocument } from './clean-html'
-import { segmentPassages, type PassageDraft } from './segment-passages'
+import { segmentPassages } from './segment-passages'
 
 export type PreparedSourceMetadata = {
   sourceId: SourceId
@@ -10,7 +11,7 @@ export type PreparedSourceMetadata = {
 
 export type PreparedSource = {
   document: CleanedDocument
-  passages: PassageDraft[]
+  passages: IdentifiedPassageDraft[]
 }
 
 export function prepareSourceForExtraction(
@@ -18,7 +19,7 @@ export function prepareSourceForExtraction(
   metadata: PreparedSourceMetadata,
 ): PreparedSource {
   const document = cleanHtml(html, metadata.url)
-  const passages = segmentPassages(metadata.sourceId, document.blocks)
+  const passages = allocatePassageIds(segmentPassages(metadata.sourceId, document.blocks))
 
   return {
     document,
@@ -26,6 +27,8 @@ export function prepareSourceForExtraction(
   }
 }
 
+export { allocatePassageIds } from './allocate-passage-ids'
+export type { IdentifiedPassageDraft } from './allocate-passage-ids'
 export { cleanHtml, UnsupportedContentError } from './clean-html'
 export { segmentPassages } from './segment-passages'
 export type { CleanedDocument, ContentBlock, ContentBlockKind } from './clean-html'

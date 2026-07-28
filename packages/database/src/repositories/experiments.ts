@@ -2,11 +2,13 @@ import { and, asc, count, desc, eq, inArray, sql } from 'drizzle-orm'
 
 import type {
   ConceptType,
+  ConfidenceLabel,
   ExperimentCandidate,
   ExperimentId,
   ExperimentStatus,
   SourceId,
 } from '@experiment-memory/contracts'
+import type { CompletenessFlags } from '@experiment-memory/contracts'
 
 import type { AgencyTx } from '../tenancy/with-agency-transaction'
 import {
@@ -112,12 +114,38 @@ export type ExperimentDetail = {
   }>
 }
 
+export type SaveExperimentBatchItem = ExperimentCandidate & {
+  id?: ExperimentId
+  status: ExperimentStatus
+  completenessFlags: CompletenessFlags
+  completenessScore: number
+  confidenceLabel: ConfidenceLabel
+  confidenceReasons: string[]
+}
+
 export type SaveExperimentBatchParams = {
   sourceId: SourceId
   clientName: string
   industry?: string | null
   searchDocumentBuilder?: (experiment: ExperimentCandidate) => string
-  items: Array<ExperimentCandidate & { id?: ExperimentId }>
+  items: SaveExperimentBatchItem[]
+}
+
+function collectEvidenceAnchors(item: ExperimentCandidate) {
+  const seen = new Set<string>()
+  const anchors = [...item.evidence]
+  for (const metric of item.metrics) {
+    anchors.push(...metric.evidence)
+  }
+
+  return anchors.filter((anchor) => {
+    const key = `${anchor.passageId}::${anchor.claimField}::${anchor.excerpt}`
+    if (seen.has(key)) {
+      return false
+    }
+    seen.add(key)
+    return true
+  })
 }
 
 async function upsertClient(
@@ -205,18 +233,6 @@ async function upsertConcept(
   return created.id
 }
 
-function defaultCompletenessFlags() {
-  return {
-    hypothesis: false,
-    intervention: false,
-    baselineMetric: false,
-    resultMetric: false,
-    duration: false,
-    sampleSize: false,
-    learning: false,
-  }
-}
-
 function buildSearchDocument(candidate: ExperimentCandidate): string {
   return [
     candidate.problem,
@@ -240,20 +256,6 @@ export async function saveExperimentBatch(
 
   for (const item of params.items) {
     const searchDocument = params.searchDocumentBuilder?.(item) ?? buildSearchDocument(item)
-    const completenessFlags = defaultCompletenessFlags()
-    if (item.hypothesis) completenessFlags.hypothesis = true
-    if (item.intervention) completenessFlags.intervention = true
-    if (item.metrics.some((m) => m.baselineValue || m.baselineText)) {
-      completenessFlags.baselineMetric = true
-    }
-    if (item.metrics.some((m) => m.resultValue || m.resultText)) {
-      completenessFlags.resultMetric = true
-    }
-    if (item.duration) completenessFlags.duration = true
-    if (item.sampleSize) completenessFlags.sampleSize = true
-    if (item.learningText) completenessFlags.learning = true
-
-    const completenessScore = Object.values(completenessFlags).filter(Boolean).length
 
     const [experiment] = await tx
       .insert(experiments)
@@ -272,11 +274,11 @@ export async function saveExperimentBatch(
         sampleSize: item.sampleSize,
         reportedResult: item.reportedResult,
         evidenceType: item.evidenceType,
-        completenessFlags,
-        completenessScore,
-        confidenceLabel: completenessScore >= 5 ? 'high' : completenessScore >= 3 ? 'medium' : 'low',
-        confidenceReasons: [],
-        status: 'needs_review',
+        completenessFlags: item.completenessFlags,
+        completenessScore: item.completenessScore,
+        confidenceLabel: item.confidenceLabel,
+        confidenceReasons: item.confidenceReasons,
+        status: item.status,
         searchDocument,
         createdAt: timestamp,
         updatedAt: timestamp,
@@ -368,7 +370,7 @@ export async function saveExperimentBatch(
       }
     }
 
-    for (const anchor of item.evidence) {
+    for (const anchor of collectEvidenceAnchors(item)) {
       await tx.insert(experimentEvidence).values({
         agencyId,
         experimentId: experiment.id,

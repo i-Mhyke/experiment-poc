@@ -1,5 +1,6 @@
 import type {
   AgencyId,
+  CompletenessFlags,
   ConfidenceLabel,
   ExperimentCandidate,
   ExperimentStatus,
@@ -34,6 +35,7 @@ export type NormalizationDeps = {
 
 export type NormalizedCandidate = ExperimentCandidate & {
   status: ExperimentStatus
+  completenessFlags: CompletenessFlags
   completenessScore: number
   confidenceLabel: ConfidenceLabel
   confidenceReasons: string[]
@@ -107,8 +109,17 @@ export function scoreAndValidateCandidate(
   const completeness = scoreCompleteness(candidate)
   const confidence = scoreConfidence(candidate, completeness)
 
+  const hasHardEvidenceFailure = validation.issues.some(
+    (issue) =>
+      issue.code === 'passage_not_found' ||
+      issue.code === 'excerpt_not_found' ||
+      issue.code === 'number_not_found',
+  )
+
   let status: ExperimentStatus = 'ready'
-  if (validation.needsReview) {
+  if (hasHardEvidenceFailure) {
+    status = 'rejected'
+  } else if (validation.needsReview) {
     status = 'needs_review'
   }
 
@@ -116,12 +127,13 @@ export function scoreAndValidateCandidate(
     (candidate.recordType === 'experiment' || candidate.recordType === 'intervention') &&
     !candidate.intervention?.trim()
   ) {
-    status = 'needs_review'
+    status = status === 'rejected' ? 'rejected' : 'needs_review'
   }
 
   return {
     ...candidate,
     status,
+    completenessFlags: completeness.flags,
     completenessScore: completeness.presentCount,
     confidenceLabel: confidence.label,
     confidenceReasons: [

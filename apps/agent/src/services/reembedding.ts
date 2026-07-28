@@ -1,5 +1,5 @@
 import type { AgencyId, ExperimentId, SourceId } from '@experiment-memory/contracts'
-import type { AgencyTx } from '@experiment-memory/database'
+import type { AgencyTx, Database } from '@experiment-memory/database'
 import {
   getSource,
   listExperimentsForSource,
@@ -7,10 +7,10 @@ import {
   updateExperimentEmbedding,
   updatePassageEmbedding,
   updateSourceStatus,
+  withAgencyTransaction,
 } from '@experiment-memory/database'
 
 import type { EmbeddingClient } from './embedding-client'
-import { embedPassagesAndExperiments } from './persistence'
 import {
   EMBEDDING_DIMENSIONS,
   EMBEDDING_MODEL,
@@ -86,20 +86,25 @@ export type ReembedSourceResult = {
   message?: string
 }
 
-export async function reembedStaleRows(
-  tx: AgencyTx,
+export async function reembedSource(
+  db: Database,
   embeddingClient: EmbeddingClient,
   agencyId: AgencyId,
   sourceId: SourceId,
 ): Promise<ReembedSourceResult> {
-  const source = await getSource(tx, sourceId)
-  if (!source || source.agencyId !== agencyId) {
-    throw new ReembeddingScopeError('Source is not available in the requested agency scope')
-  }
+  const staleRows = await withAgencyTransaction(db, agencyId, async (tx) => {
+    const source = await getSource(tx, sourceId)
+    if (!source || source.agencyId !== agencyId) {
+      throw new ReembeddingScopeError('Source is not available in the requested agency scope')
+    }
 
-  const staleRows = await listStaleEmbeddingRows(tx, agencyId, sourceId)
+    return listStaleEmbeddingRows(tx, agencyId, sourceId)
+  })
+
   if (staleRows.length === 0) {
-    await updateSourceStatus(tx, sourceId, 'ready')
+    await withAgencyTransaction(db, agencyId, async (tx) => {
+      await updateSourceStatus(tx, sourceId, 'ready')
+    })
     return {
       status: 'ready',
       embeddedPassageCount: 0,
@@ -115,11 +120,19 @@ export async function reembedStaleRows(
     const passageRows = staleRows.filter((row) => row.kind === 'passage')
     const experimentRows = staleRows.filter((row) => row.kind === 'experiment')
 
-    if (passageRows.length > 0) {
-      const vectors = await embeddingClient.embed(passageRows.map((row) => row.text))
+    const passageVectors =
+      passageRows.length > 0
+        ? await embeddingClient.embed(passageRows.map((row) => row.text))
+        : []
+    const experimentVectors =
+      experimentRows.length > 0
+        ? await embeddingClient.embed(experimentRows.map((row) => row.text))
+        : []
+
+    await withAgencyTransaction(db, agencyId, async (tx) => {
       for (let index = 0; index < passageRows.length; index += 1) {
         const row = passageRows[index]
-        const vector = vectors[index]
+        const vector = passageVectors[index]
         if (!row || !vector) {
           throw new Error('Missing passage embedding')
         }
@@ -132,13 +145,10 @@ export async function reembedStaleRows(
         })
         embeddedPassageCount += 1
       }
-    }
 
-    if (experimentRows.length > 0) {
-      const vectors = await embeddingClient.embed(experimentRows.map((row) => row.text))
       for (let index = 0; index < experimentRows.length; index += 1) {
         const row = experimentRows[index]
-        const vector = vectors[index]
+        const vector = experimentVectors[index]
         if (!row || !vector) {
           throw new Error('Missing experiment embedding')
         }
@@ -149,11 +159,13 @@ export async function reembedStaleRows(
         })
         embeddedExperimentCount += 1
       }
-    }
+    })
   } catch {
-    await updateSourceStatus(tx, sourceId, 'needs_embedding', {
-      category: 'embedding_failed',
-      detail: 'Partial embedding recovery failed',
+    await withAgencyTransaction(db, agencyId, async (tx) => {
+      await updateSourceStatus(tx, sourceId, 'needs_embedding', {
+        category: 'embedding_failed',
+        detail: 'Partial embedding recovery failed',
+      })
     })
 
     return {
@@ -165,11 +177,16 @@ export async function reembedStaleRows(
     }
   }
 
-  const remaining = await listStaleEmbeddingRows(tx, agencyId, sourceId)
+  const remaining = await withAgencyTransaction(db, agencyId, async (tx) =>
+    listStaleEmbeddingRows(tx, agencyId, sourceId),
+  )
+
   if (remaining.length > 0) {
-    await updateSourceStatus(tx, sourceId, 'needs_embedding', {
-      category: 'embedding_failed',
-      detail: 'Some embeddings remain stale',
+    await withAgencyTransaction(db, agencyId, async (tx) => {
+      await updateSourceStatus(tx, sourceId, 'needs_embedding', {
+        category: 'embedding_failed',
+        detail: 'Some embeddings remain stale',
+      })
     })
     return {
       status: 'needs_embedding',
@@ -180,7 +197,10 @@ export async function reembedStaleRows(
     }
   }
 
-  await updateSourceStatus(tx, sourceId, 'ready')
+  await withAgencyTransaction(db, agencyId, async (tx) => {
+    await updateSourceStatus(tx, sourceId, 'ready')
+  })
+
   return {
     status: 'ready',
     embeddedPassageCount,
@@ -194,14 +214,3 @@ export class ReembeddingScopeError extends Error {
     this.name = 'ReembeddingScopeError'
   }
 }
-
-export async function reembedSource(
-  tx: AgencyTx,
-  embeddingClient: EmbeddingClient,
-  agencyId: AgencyId,
-  sourceId: SourceId,
-): Promise<ReembedSourceResult> {
-  return reembedStaleRows(tx, embeddingClient, agencyId, sourceId)
-}
-
-export { embedPassagesAndExperiments }

@@ -20,6 +20,7 @@
     "deploy:check": "node scripts/verify-config.mjs && pnpm --filter @experiment-memory/agent deploy:dry-run && pnpm --filter @experiment-memory/web deploy:dry-run",
     "deploy": "node scripts/deploy.mjs",
     "evaluate": "node scripts/evaluate.mjs",
+    "evaluate:live": "EVALUATE_LIVE=1 node scripts/evaluate.mjs",
     "smoke:production": "node scripts/smoke-production.mjs",
     "release:check": "node scripts/release-check.mjs",
     "test:e2e": "pnpm --filter @experiment-memory/web test"

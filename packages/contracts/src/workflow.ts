@@ -1,6 +1,6 @@
 import * as v from 'valibot'
 
-import { AgencyIdSchema, IngestionRunIdSchema, SourceIdSchema } from './ids'
+import { AgencyIdSchema, ExperimentIdSchema, IngestionRunIdSchema, SourceIdSchema } from './ids'
 import { FailureCategorySchema } from './source'
 
 export const IngestSourceInputSchema = v.object({
@@ -15,6 +15,7 @@ const ingestSourceCountsFields = {
   passageCount: v.pipe(v.number(), v.minValue(0)),
   candidateCount: v.pipe(v.number(), v.minValue(0)),
   experimentCount: v.pipe(v.number(), v.minValue(0)),
+  experimentIds: v.array(ExperimentIdSchema),
 } as const
 
 export const IngestSourceReadyOutputSchema = v.object({

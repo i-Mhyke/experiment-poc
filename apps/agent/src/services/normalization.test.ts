@@ -63,7 +63,7 @@ describe('collapseDuplicateCandidates', () => {
 })
 
 describe('scoreAndValidateCandidate', () => {
-  it('marks evidence mismatch as needs review', () => {
+  it('rejects evidence mismatch instead of persisting it', () => {
     const scored = scoreAndValidateCandidate(
       {
         ...baseCandidate,
@@ -72,7 +72,7 @@ describe('scoreAndValidateCandidate', () => {
       [{ passageId: PASSAGE_ID, locationLabel: null, passageText: '+12% conversion' }],
     )
 
-    expect(scored.status).toBe('needs_review')
+    expect(scored.status).toBe('rejected')
   })
 })
 

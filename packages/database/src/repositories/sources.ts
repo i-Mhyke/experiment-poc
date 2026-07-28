@@ -148,6 +148,7 @@ export async function updateSourceStatus(
 }
 
 export type PassageInput = {
+  id?: string
   ordinal: number
   headingPath?: string | null
   locationLabel?: string | null
@@ -336,6 +337,7 @@ export async function replaceSourcePassages(
   const timestamp = nowIso()
   await tx.insert(sourcePassages).values(
     passages.map((passage) => ({
+      ...(passage.id ? { id: passage.id } : {}),
       agencyId,
       sourceId,
       ordinal: passage.ordinal,

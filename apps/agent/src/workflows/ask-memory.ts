@@ -31,6 +31,7 @@ export async function runAskMemory(
 ): Promise<AskMemoryOutput> {
   const services = createIngestServices(bindings)
   const db = createDatabase(bindings.DATABASE_URL)
+  const [queryVector] = await services.embeddingClient.embed([input.question])
 
   const { queryId, packet } = await withAgencyTransaction(
     db,
@@ -40,7 +41,7 @@ export async function runAskMemory(
         tx,
         input.agencyId,
         input.question,
-        services.embeddingClient,
+        queryVector ?? null,
       )
 
       const queryId = await createMemoryQuery(tx, input.agencyId, {

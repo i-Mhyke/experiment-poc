@@ -68,15 +68,14 @@ export async function retrieveAndBuildEvidencePacket(
   tx: AgencyTx,
   agencyId: AgencyId,
   question: string,
-  embeddingClient: EmbeddingClient,
+  queryVector: number[] | null,
 ): Promise<RetrievalResult> {
   const analysis = analyzeQuery(question)
-  const [queryVector] = await embeddingClient.embed([question])
   const rankedCandidates = await retrieveCandidates(
     tx,
     agencyId,
     analysis,
-    queryVector ?? null,
+    queryVector,
   )
 
   const selectedExperimentIds = rankedCandidates

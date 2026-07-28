@@ -1,11 +1,10 @@
 import type {
   AgencyId,
-  ExperimentCandidate,
   ExperimentId,
   IngestionRunId,
   SourceId,
 } from '@experiment-memory/contracts'
-import type { AgencyTx } from '@experiment-memory/database'
+import type { AgencyTx, Database } from '@experiment-memory/database'
 import {
   finishIngestionRun,
   listExperimentsForSource,
@@ -13,9 +12,9 @@ import {
   replaceSourcePassages,
   saveExperimentBatch,
   updateExperimentEmbedding,
-  updateExperimentReview,
   updatePassageEmbedding,
   updateSourceStatus,
+  withAgencyTransaction,
 } from '@experiment-memory/database'
 import { buildSearchDocument } from '@experiment-memory/memory'
 
@@ -36,6 +35,7 @@ export type PersistExtractionParams = {
   industry?: string | null
   candidates: NormalizedCandidate[]
   passages: Array<{
+    id: string
     ordinal: number
     headingPath?: string | null
     locationLabel?: string | null
@@ -52,175 +52,164 @@ export type PersistExtractionResult = {
 }
 
 export async function persistExtraction(
-  tx: AgencyTx,
+  db: Database,
   embeddingClient: EmbeddingClient,
   params: PersistExtractionParams,
 ): Promise<PersistExtractionResult> {
-  const ingestionRunId = params.ingestionRunId
+  const persistableCandidates = params.candidates.filter(
+    (candidate) => candidate.status !== 'rejected',
+  )
 
-  await replaceSourcePassages(tx, params.agencyId, params.sourceId, params.passages)
-  const storedPassages = await listSourcePassages(tx, params.agencyId, params.sourceId)
-  const passageIdByOrdinal = new Map(storedPassages.map((passage) => [passage.ordinal, passage.id]))
+  const writeResult = await withAgencyTransaction(db, params.agencyId, async (tx) => {
+    await replaceSourcePassages(tx, params.agencyId, params.sourceId, params.passages)
 
-  const remappedCandidates: NormalizedCandidate[] = params.candidates.map((candidate) => ({
-    ...remapPassageIds(candidate, passageIdByOrdinal),
-    status: candidate.status,
-    completenessScore: candidate.completenessScore,
-    confidenceLabel: candidate.confidenceLabel,
-    confidenceReasons: candidate.confidenceReasons,
-  }))
-
-  const experimentIds = await saveExperimentBatch(tx, params.agencyId, {
-    sourceId: params.sourceId,
-    clientName: params.clientName,
-    industry: params.industry ?? null,
-    searchDocumentBuilder: (candidate) =>
-      buildSearchDocument({
-        clientName: params.clientName,
-        industry: params.industry ?? null,
-        problem: candidate.problem,
-        hypothesis: candidate.hypothesis,
-        intervention: candidate.intervention,
-        variablesChanged: candidate.variablesChanged,
-        baselineContext: candidate.baselineContext,
-        duration: candidate.duration,
-        sampleSize: candidate.sampleSize,
-        reportedResult: candidate.reportedResult,
-        learningText: candidate.learningText,
-        metricNames: candidate.metrics.map((metric) => metric.name),
-      }),
-    items: remappedCandidates,
-  })
-
-  for (let index = 0; index < experimentIds.length; index += 1) {
-    const candidate = remappedCandidates[index]
-    const experimentId = experimentIds[index]
-    if (!candidate || !experimentId) {
-      continue
-    }
-
-    await updateExperimentReview(tx, experimentId, {
-      status: candidate.status,
-      completenessScore: candidate.completenessScore,
-      confidenceLabel: candidate.confidenceLabel,
-      confidenceReasons: candidate.confidenceReasons,
+    const experimentIds = await saveExperimentBatch(tx, params.agencyId, {
+      sourceId: params.sourceId,
+      clientName: params.clientName,
+      industry: params.industry ?? null,
+      searchDocumentBuilder: (candidate) =>
+        buildSearchDocument({
+          clientName: params.clientName,
+          industry: params.industry ?? null,
+          problem: candidate.problem,
+          hypothesis: candidate.hypothesis,
+          intervention: candidate.intervention,
+          variablesChanged: candidate.variablesChanged,
+          baselineContext: candidate.baselineContext,
+          duration: candidate.duration,
+          sampleSize: candidate.sampleSize,
+          reportedResult: candidate.reportedResult,
+          learningText: candidate.learningText,
+          metricNames: candidate.metrics.map((metric) => metric.name),
+        }),
+      items: persistableCandidates,
     })
-  }
+
+    const storedPassages = await listSourcePassages(tx, params.agencyId, params.sourceId)
+
+    return {
+      experimentIds,
+      passageCount: storedPassages.length,
+    }
+  })
 
   let embeddingFailed = false
   try {
-    await embedPassagesAndExperiments(
-      tx,
-      embeddingClient,
-      params.agencyId,
-      params.sourceId,
-      experimentIds,
-    )
+    await embedPassagesAndExperiments(db, embeddingClient, params.agencyId, params.sourceId, writeResult.experimentIds)
   } catch {
     embeddingFailed = true
-    await updateSourceStatus(tx, params.sourceId, 'needs_embedding', {
-      category: 'embedding_failed',
-      detail: 'Embedding generation failed after records were saved',
+  }
+
+  await withAgencyTransaction(db, params.agencyId, async (tx) => {
+    if (embeddingFailed) {
+      await updateSourceStatus(tx, params.sourceId, 'needs_embedding', {
+        category: 'embedding_failed',
+        detail: 'Embedding generation failed after records were saved',
+      })
+    } else {
+      await updateSourceStatus(tx, params.sourceId, 'ready')
+    }
+
+    await finishIngestionRun(tx, params.ingestionRunId, {
+      status: 'completed',
+      currentStage: embeddingFailed ? 'needs_embedding' : 'ready',
+      inputCount: params.passages.length,
+      outputCount: writeResult.experimentIds.length,
+      ...(embeddingFailed
+        ? {
+            errorCategory: 'embedding_failed' as const,
+            errorDetail: 'Records saved without embeddings',
+          }
+        : {}),
     })
-  }
-
-  if (!embeddingFailed) {
-    await updateSourceStatus(tx, params.sourceId, 'ready')
-  }
-
-  await finishIngestionRun(tx, ingestionRunId, {
-    status: 'completed',
-    currentStage: embeddingFailed ? 'needs_embedding' : 'ready',
-    inputCount: params.passages.length,
-    outputCount: experimentIds.length,
-    ...(embeddingFailed
-      ? {
-          errorCategory: 'embedding_failed' as const,
-          errorDetail: 'Records saved without embeddings',
-        }
-      : {}),
   })
 
   return {
-    ingestionRunId,
-    experimentIds,
-    passageCount: storedPassages.length,
+    ingestionRunId: params.ingestionRunId,
+    experimentIds: writeResult.experimentIds,
+    passageCount: writeResult.passageCount,
     embeddingFailed,
   }
 }
 
-function remapPassageIds(
-  candidate: ExperimentCandidate,
-  passageIdByOrdinal: Map<number, string>,
-): ExperimentCandidate {
-  const remapId = (passageId: string) => {
-    const ordinal = Number.parseInt(passageId, 10)
-    if (!Number.isNaN(ordinal) && passageIdByOrdinal.has(ordinal)) {
-      return passageIdByOrdinal.get(ordinal) ?? passageId
-    }
-    return passageId
-  }
-
-  return {
-    ...candidate,
-    evidence: candidate.evidence.map((anchor) => ({
-      ...anchor,
-      passageId: remapId(anchor.passageId) as typeof anchor.passageId,
-    })),
-    metrics: candidate.metrics.map((metric) => ({
-      ...metric,
-      evidence: metric.evidence.map((anchor) => ({
-        ...anchor,
-        passageId: remapId(anchor.passageId) as typeof anchor.passageId,
-      })),
-    })),
-  }
-}
-
 export async function embedPassagesAndExperiments(
-  tx: AgencyTx,
+  db: Database,
   embeddingClient: EmbeddingClient,
   agencyId: AgencyId,
   sourceId: SourceId,
   experimentIds: ExperimentId[],
 ): Promise<void> {
+  const snapshot = await withAgencyTransaction(db, agencyId, async (tx) => {
+    const passages = await listSourcePassages(tx, agencyId, sourceId)
+    const experimentRows =
+      experimentIds.length > 0
+        ? await listExperimentsForSource(tx, agencyId, sourceId)
+        : []
+
+    return {
+      passages,
+      experimentRows,
+    }
+  })
+
   const timestamp = new Date().toISOString()
-  const passages = await listSourcePassages(tx, agencyId, sourceId)
+  const passageVectors =
+    snapshot.passages.length > 0
+      ? await embeddingClient.embed(snapshot.passages.map((passage) => passage.passageText))
+      : []
+  const experimentVectors =
+    snapshot.experimentRows.length > 0
+      ? await embeddingClient.embed(
+          snapshot.experimentRows.map((row) => row.searchDocument ?? ''),
+        )
+      : []
 
-  if (passages.length > 0) {
-    const vectors = await embeddingClient.embed(passages.map((passage) => passage.passageText))
-    for (let index = 0; index < passages.length; index += 1) {
-      const passage = passages[index]
-      const vector = vectors[index]
-      if (!passage || !vector) {
-        throw new Error('Missing passage embedding')
-      }
+  await withAgencyTransaction(db, agencyId, async (tx) => {
+    await applyPassageEmbeddings(tx, agencyId, snapshot.passages, passageVectors, timestamp)
+    await applyExperimentEmbeddings(tx, agencyId, snapshot.experimentRows, experimentVectors, timestamp)
+  })
+}
 
-      await updatePassageEmbedding(tx, agencyId, passage.id, vector, {
-        embeddingModel: EMBEDDING_MODEL,
-        embeddingDimensions: EMBEDDING_DIMENSIONS,
-        embeddingVersion: EMBEDDING_VERSION,
-        embeddedAt: timestamp,
-      })
+async function applyPassageEmbeddings(
+  tx: AgencyTx,
+  agencyId: AgencyId,
+  passages: Array<{ id: string; passageText: string }>,
+  vectors: number[][],
+  timestamp: string,
+) {
+  for (let index = 0; index < passages.length; index += 1) {
+    const passage = passages[index]
+    const vector = vectors[index]
+    if (!passage || !vector) {
+      throw new Error('Missing passage embedding')
     }
+
+    await updatePassageEmbedding(tx, agencyId, passage.id, vector, {
+      embeddingModel: EMBEDDING_MODEL,
+      embeddingDimensions: EMBEDDING_DIMENSIONS,
+      embeddingVersion: EMBEDDING_VERSION,
+      embeddedAt: timestamp,
+    })
   }
+}
 
-  if (experimentIds.length > 0) {
-    const experimentRows = await listExperimentsForSource(tx, agencyId, sourceId)
-    const documents = experimentRows.map((row) => row.searchDocument ?? '')
-    const vectors = await embeddingClient.embed(documents)
-
-    for (let index = 0; index < experimentRows.length; index += 1) {
-      const row = experimentRows[index]
-      const vector = vectors[index]
-      if (!row || !vector) {
-        throw new Error('Missing experiment embedding')
-      }
-
-      await updateExperimentEmbedding(tx, agencyId, row.id, vector, {
-        embeddingModel: EMBEDDING_MODEL,
-        embeddedAt: timestamp,
-      })
+async function applyExperimentEmbeddings(
+  tx: AgencyTx,
+  agencyId: AgencyId,
+  experimentRows: Array<{ id: string; searchDocument: string | null }>,
+  vectors: number[][],
+  timestamp: string,
+) {
+  for (let index = 0; index < experimentRows.length; index += 1) {
+    const row = experimentRows[index]
+    const vector = vectors[index]
+    if (!row || !vector) {
+      throw new Error('Missing experiment embedding')
     }
+
+    await updateExperimentEmbedding(tx, agencyId, row.id as ExperimentId, vector, {
+      embeddingModel: EMBEDDING_MODEL,
+      embeddedAt: timestamp,
+    })
   }
 }

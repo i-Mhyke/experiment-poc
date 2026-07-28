@@ -39,10 +39,14 @@ export function ImportSourceDrawer({
     }
     completedRef.current = true
     setStage('complete')
-    const result = run.result as { experimentCount?: number; sourceId?: string }
-    const count = result.experimentCount ?? 0
-    if (count === 1 && sourceId) {
-      onComplete([sourceId])
+    const result = run.result as {
+      experimentCount?: number
+      experimentIds?: string[]
+    }
+    const experimentIds = result.experimentIds ?? []
+    if (result.experimentCount === 1 && experimentIds.length === 1) {
+      onComplete([experimentIds[0]!])
+      onOpenChange(false)
       return
     }
     onComplete([])

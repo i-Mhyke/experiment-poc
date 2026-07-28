@@ -156,7 +156,7 @@ export async function runIngestSource(
 
     await logStage('segmenting')
     const passagesForExtraction = prepared.passages.map((passage) => ({
-      passageId: String(passage.ordinal),
+      passageId: passage.id,
       locationLabel: passage.locationLabel,
       passageText: passage.passageText,
     }))
@@ -205,26 +205,21 @@ export async function runIngestSource(
     )
 
     await logStage('persisting')
-    const result = await withAgencyTransaction(db, input.agencyId, async (tx) =>
-      persistExtraction(tx, services.embeddingClient, {
-        agencyId: input.agencyId,
-        sourceId: input.sourceId,
-        ingestionRunId,
-        flueRunId: runId,
-        clientName: source.clientName,
-        candidates: normalized,
-        passages: prepared.passages.map((passage) => ({
-          ordinal: passage.ordinal,
-          headingPath: passage.headingPath,
-          locationLabel: passage.locationLabel,
-          passageText: passage.passageText,
-          contentHash: passage.contentHash,
-        })),
-      }),
-    )
-
-    await withAgencyTransaction(db, input.agencyId, async (tx) => {
-      await updateSourceStatus(tx, input.sourceId, result.embeddingFailed ? 'needs_embedding' : 'ready')
+    const result = await persistExtraction(db, services.embeddingClient, {
+      agencyId: input.agencyId,
+      sourceId: input.sourceId,
+      ingestionRunId,
+      flueRunId: runId,
+      clientName: source.clientName,
+      candidates: normalized,
+      passages: prepared.passages.map((passage) => ({
+        id: passage.id,
+        ordinal: passage.ordinal,
+        headingPath: passage.headingPath,
+        locationLabel: passage.locationLabel,
+        passageText: passage.passageText,
+        contentHash: passage.contentHash,
+      })),
     })
 
     if (result.embeddingFailed) {
@@ -235,6 +230,7 @@ export async function runIngestSource(
         passageCount: result.passageCount,
         candidateCount: candidates.length,
         experimentCount: result.experimentIds.length,
+        experimentIds: result.experimentIds,
       }
     }
 
@@ -245,6 +241,7 @@ export async function runIngestSource(
       passageCount: result.passageCount,
       candidateCount: candidates.length,
       experimentCount: result.experimentIds.length,
+      experimentIds: result.experimentIds,
     }
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Unknown ingestion failure'

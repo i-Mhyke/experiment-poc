@@ -27,8 +27,11 @@ export async function runReembedSource(
   const db = createDatabase(bindings.DATABASE_URL)
 
   try {
-    const result = await withAgencyTransaction(db, input.agencyId, async (tx) =>
-      reembedSource(tx, services.embeddingClient, input.agencyId, input.sourceId),
+    const result = await reembedSource(
+      db,
+      services.embeddingClient,
+      input.agencyId,
+      input.sourceId,
     )
 
     if (result.status === 'needs_embedding') {
